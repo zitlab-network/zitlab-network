@@ -51,6 +51,12 @@ func (bc *Blockchain) AddBlock(transactions []types.Transaction) error {
 		return err
 	}
 
+	for _, tx := range transactions {
+		if err := tx.Validate(); err != nil {
+			return err
+		}
+	}
+
 	previous, err := bc.LatestBlock()
 	if err != nil {
 		return err

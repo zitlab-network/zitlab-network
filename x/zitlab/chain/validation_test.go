@@ -131,3 +131,37 @@ func TestValidateTamperedBlockData(t *testing.T) {
 		t.Errorf("expected ErrInvalidBlockHash, got %v", err)
 	}
 }
+
+func TestValidateRejectsInvalidTransactionInBlock(t *testing.T) {
+	bc, err := NewBlockchain()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	block := types.Block{
+		Height:       1,
+		PreviousHash: bc.Blocks[0].Hash,
+		Timestamp:    time.Now().UTC(),
+		Transactions: []types.Transaction{
+			{
+				ID:        "0123456789abcdef0123456789abcdef",
+				From:      "Alice",
+				To:        "Bob",
+				Amount:    0,
+				Timestamp: time.Now().UTC(),
+			},
+		},
+	}
+
+	hash, err := block.CalculateHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	block.Hash = hash
+
+	bc.Blocks = append(bc.Blocks, block)
+
+	if err := bc.Validate(); err != types.ErrInvalidTransactionAmount {
+		t.Fatalf("expected ErrInvalidTransactionAmount, got %v", err)
+	}
+}

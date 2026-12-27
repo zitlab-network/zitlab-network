@@ -17,7 +17,7 @@ func TestAddBlock(t *testing.T) {
 	genesis := bc.Blocks[0]
 
 	transaction := types.Transaction{
-		ID:        "tx-1",
+		ID:        "0123456789abcdef0123456789abcdef",
 		From:      "alice",
 		To:        "bob",
 		Amount:    10,
@@ -99,5 +99,29 @@ func TestAddBlockToEmptyBlockchain(t *testing.T) {
 
 	if !errors.Is(err, ErrEmptyChain) {
 		t.Errorf("expected ErrEmptyChain, got %v", err)
+	}
+}
+
+func TestAddBlockRejectsInvalidTransaction(t *testing.T) {
+	bc, err := NewBlockchain()
+	if err != nil {
+		t.Fatalf("failed to create blockchain: %v", err)
+	}
+
+	tx := types.Transaction{
+		ID:        "0123456789abcdef0123456789abcdef",
+		From:      "alice",
+		To:        "bob",
+		Amount:    0,
+		Timestamp: time.Now().UTC(),
+	}
+
+	err = bc.AddBlock([]types.Transaction{tx})
+	if !errors.Is(err, types.ErrInvalidTransactionAmount) {
+		t.Fatalf("expected invalid transaction amount error, got: %v", err)
+	}
+
+	if len(bc.Blocks) != 1 {
+		t.Fatalf("expected blockchain to remain at 1 block, got: %d", len(bc.Blocks))
 	}
 }

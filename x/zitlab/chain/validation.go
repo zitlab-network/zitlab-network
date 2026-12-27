@@ -42,5 +42,14 @@ func (bc *Blockchain) Validate() error {
 		}
 	}
 
+	// Validate transactions after checking block integrity.
+	for _, block := range bc.Blocks {
+		for _, tx := range block.Transactions {
+			if err := tx.Validate(); err != nil {
+				return err
+			}
+		}
+	}
+
 	return nil
 }
