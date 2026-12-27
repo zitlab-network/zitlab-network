@@ -45,3 +45,40 @@ func (bc *Blockchain) LatestBlock() (types.Block, error) {
 
 	return bc.Blocks[len(bc.Blocks)-1], nil
 }
+
+func (bc *Blockchain) AddBlock(transactions []types.Transaction) error {
+	if err := bc.Validate(); err != nil {
+		return err
+	}
+
+	previous, err := bc.LatestBlock()
+	if err != nil {
+		return err
+	}
+
+	if transactions == nil {
+		transactions = []types.Transaction{}
+	}
+
+	block := types.Block{
+		Height:       previous.Height + 1,
+		PreviousHash: previous.Hash,
+		Timestamp:    time.Now().UTC(),
+		Transactions: transactions,
+	}
+
+	hash, err := block.CalculateHash()
+	if err != nil {
+		return err
+	}
+
+	block.Hash = hash
+	bc.Blocks = append(bc.Blocks, block)
+
+	if err := bc.Validate(); err != nil {
+		bc.Blocks = bc.Blocks[:len(bc.Blocks)-1]
+		return err
+	}
+
+	return nil
+}
