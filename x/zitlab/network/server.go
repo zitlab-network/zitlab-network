@@ -5,7 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"strings"
+	"sync"
 	"time"
+
+	"github.com/zitlab-network/zitlab/x/zitlab/chain"
+	"github.com/zitlab-network/zitlab/x/zitlab/types"
 )
 
 const (
@@ -16,10 +21,42 @@ const (
 
 type Server struct {
 	Node        *Node
+	Blockchain  *chain.Blockchain
+	StoragePath string
+
 	connections chan struct{}
+	chainMu     sync.Mutex
 }
 
 func NewServer(node *Node) (*Server, error) {
+	return newServer(node, nil, "")
+}
+
+func NewServerWithBlockchain(
+	node *Node,
+	blockchain *chain.Blockchain,
+	storagePath string,
+) (*Server, error) {
+	if blockchain == nil {
+		return nil, fmt.Errorf("blockchain is nil")
+	}
+
+	if strings.TrimSpace(storagePath) == "" {
+		return nil, fmt.Errorf("storage path is empty")
+	}
+
+	if err := blockchain.Validate(); err != nil {
+		return nil, fmt.Errorf("invalid blockchain: %w", err)
+	}
+
+	return newServer(node, blockchain, storagePath)
+}
+
+func newServer(
+	node *Node,
+	blockchain *chain.Blockchain,
+	storagePath string,
+) (*Server, error) {
 	if node == nil {
 		return nil, fmt.Errorf("node is nil")
 	}
@@ -30,6 +67,8 @@ func NewServer(node *Node) (*Server, error) {
 
 	return &Server{
 		Node:        node,
+		Blockchain:  blockchain,
+		StoragePath: storagePath,
 		connections: make(chan struct{}, MaxConcurrentConnections),
 	}, nil
 }
@@ -82,16 +121,53 @@ func (server *Server) handleConnection(conn net.Conn) {
 		return
 	}
 
-	if message.Type != MessageTypePing {
-		return
+	switch message.Type {
+	case MessageTypePing:
+		server.sendResponse(conn, Message{
+			Version:    ProtocolVersion,
+			Type:       MessageTypePong,
+			FromNodeID: server.Node.ID,
+		})
+
+	case MessageTypeBlock:
+		if err := server.acceptBlock(*message.Block); err != nil {
+			return
+		}
+
+		server.sendResponse(conn, Message{
+			Version:    ProtocolVersion,
+			Type:       MessageTypeBlockAccepted,
+			FromNodeID: server.Node.ID,
+		})
+	}
+}
+
+func (server *Server) acceptBlock(block types.Block) error {
+	if server == nil || server.Blockchain == nil {
+		return fmt.Errorf("server blockchain is not configured")
 	}
 
-	response := Message{
-		Version:    ProtocolVersion,
-		Type:       MessageTypePong,
-		FromNodeID: server.Node.ID,
+	server.chainMu.Lock()
+	defer server.chainMu.Unlock()
+
+	candidate := &chain.Blockchain{
+		Blocks: append([]types.Block(nil), server.Blockchain.Blocks...),
 	}
 
+	if err := candidate.AddReceivedBlock(block); err != nil {
+		return fmt.Errorf("cannot accept received block: %w", err)
+	}
+
+	if err := chain.SaveBlockchain(server.StoragePath, candidate); err != nil {
+		return fmt.Errorf("cannot persist received block: %w", err)
+	}
+
+	server.Blockchain.Blocks = candidate.Blocks
+
+	return nil
+}
+
+func (server *Server) sendResponse(conn net.Conn, response Message) {
 	data, err := json.Marshal(response)
 	if err != nil {
 		return

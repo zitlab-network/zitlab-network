@@ -3,19 +3,24 @@ package network
 import (
 	"encoding/hex"
 	"fmt"
+
+	"github.com/zitlab-network/zitlab/x/zitlab/types"
 )
 
 const (
 	ProtocolVersion = 1
 
-	MessageTypePing = "ping"
-	MessageTypePong = "pong"
+	MessageTypePing          = "ping"
+	MessageTypePong          = "pong"
+	MessageTypeBlock         = "block"
+	MessageTypeBlockAccepted = "block_accepted"
 )
 
 type Message struct {
-	Version    int    `json:"version"`
-	Type       string `json:"type"`
-	FromNodeID string `json:"from_node_id"`
+	Version    int          `json:"version"`
+	Type       string       `json:"type"`
+	FromNodeID string       `json:"from_node_id"`
+	Block      *types.Block `json:"block,omitempty"`
 }
 
 func (message *Message) Validate() error {
@@ -27,7 +32,16 @@ func (message *Message) Validate() error {
 		return fmt.Errorf("unsupported protocol version")
 	}
 
-	if message.Type != MessageTypePing && message.Type != MessageTypePong {
+	switch message.Type {
+	case MessageTypePing, MessageTypePong, MessageTypeBlockAccepted:
+		if message.Block != nil {
+			return fmt.Errorf("unexpected block data")
+		}
+	case MessageTypeBlock:
+		if message.Block == nil {
+			return fmt.Errorf("block message has no block data")
+		}
+	default:
 		return fmt.Errorf("invalid message type")
 	}
 

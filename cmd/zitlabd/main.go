@@ -4,7 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/zitlab-network/zitlab/x/zitlab/chain"
 	"github.com/zitlab-network/zitlab/x/zitlab/network"
@@ -77,6 +80,17 @@ func main() {
 		log.Fatalf("Gagal menyiapkan node: %v", err)
 	}
 
+	server, err := network.NewServerWithBlockchain(node, bc, dataPath)
+	if err != nil {
+		log.Fatalf("Gagal menyiapkan server P2P: %v", err)
+	}
+
+	listener, err := net.Listen("tcp", node.ListenAddress)
+	if err != nil {
+		log.Fatalf("Gagal membuka listener P2P: %v", err)
+	}
+	defer listener.Close()
+
 	latest, err := bc.LatestBlock()
 	if err != nil {
 		log.Fatalf("Gagal membaca blok terbaru: %v", err)
@@ -93,5 +107,18 @@ func main() {
 	fmt.Printf("Tinggi blok terbaru: %d\n", latest.Height)
 	fmt.Printf("Hash blok terbaru: %s\n", latest.Hash)
 	fmt.Println("Validasi: BERHASIL")
+	fmt.Println("Server P2P: BERJALAN")
 	fmt.Println("--------------------------------")
+
+	go func() {
+		if err := server.Serve(listener); err != nil {
+			log.Printf("Server P2P berhenti: %v", err)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	<-stop
+
+	fmt.Println("Mematikan node ZITLAB...")
 }
