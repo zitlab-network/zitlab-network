@@ -11,6 +11,10 @@ func (bc *Blockchain) Validate() error {
 		return ErrInvalidGenesis
 	}
 
+	if genesis.Timestamp.IsZero() {
+		return ErrInvalidGenesis
+	}
+
 	genesisHash, err := genesis.CalculateHash()
 	if err != nil {
 		return err
@@ -29,6 +33,10 @@ func (bc *Blockchain) Validate() error {
 		}
 
 		if current.PreviousHash != previous.Hash {
+			return ErrInvalidBlock
+		}
+
+		if current.Timestamp.IsZero() {
 			return ErrInvalidBlock
 		}
 
