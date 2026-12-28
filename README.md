@@ -71,3 +71,23 @@ Successful local tests do not imply production or mainnet readiness.
 
 Further stages will cover synchronization, disconnection handling, multi-node testing, consensus, and security.
 
+## Stage 4.5 Audit Summary
+
+Implementation and local integration testing are complete for the current prototype scope.
+
+### Verified
+- Received blocks are checked for expected height and previous hash.
+- Transaction data is validated.
+- Block hashes are recalculated and compared.
+- Accepted blocks are persisted before the receiver sends `block_accepted`.
+- Direct localhost block propagation succeeded.
+- The persisted block hash matched the transmitted hash.
+- `go test -race -count=1 ./...` passed.
+
+### Outstanding Limitations
+- Peer IDs are format-validated but not authenticated.
+- Sender identity is not verified against a trusted peer registry.
+- Client-side response identity verification is not implemented.
+- Public or multi-host network testing remains outstanding.
+- Graceful disconnect and reconnect handling remain for later development.
+- This audit is not a production security audit and does not certify mainnet readiness.
