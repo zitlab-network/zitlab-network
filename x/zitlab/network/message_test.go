@@ -1,6 +1,10 @@
 package network
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/zitlab-network/zitlab/x/zitlab/types"
+)
 
 func TestMessageValidate(t *testing.T) {
 	node, err := NewNode("127.0.0.1:9001")
@@ -28,6 +32,72 @@ func TestMessageValidate(t *testing.T) {
 				Type:       MessageTypePong,
 				FromNodeID: node.ID,
 			},
+		},
+		{
+			name: "valid block accepted",
+			message: &Message{
+				Version:    ProtocolVersion,
+				Type:       MessageTypeBlockAccepted,
+				FromNodeID: node.ID,
+			},
+		},
+		{
+			name: "valid block rejected",
+			message: &Message{
+				Version:    ProtocolVersion,
+				Type:       MessageTypeBlockRejected,
+				FromNodeID: node.ID,
+				Error:      "invalid block hash",
+			},
+		},
+		{
+			name: "valid block message",
+			message: &Message{
+				Version:    ProtocolVersion,
+				Type:       MessageTypeBlock,
+				FromNodeID: node.ID,
+				Block:      &types.Block{},
+			},
+		},
+		{
+			name: "block rejected without reason",
+			message: &Message{
+				Version:    ProtocolVersion,
+				Type:       MessageTypeBlockRejected,
+				FromNodeID: node.ID,
+			},
+			wantErr: true,
+		},
+		{
+			name: "block rejected with whitespace reason",
+			message: &Message{
+				Version:    ProtocolVersion,
+				Type:       MessageTypeBlockRejected,
+				FromNodeID: node.ID,
+				Error:      "   ",
+			},
+			wantErr: true,
+		},
+		{
+			name: "block rejected with unexpected block",
+			message: &Message{
+				Version:    ProtocolVersion,
+				Type:       MessageTypeBlockRejected,
+				FromNodeID: node.ID,
+				Error:      "invalid block",
+				Block:      &types.Block{},
+			},
+			wantErr: true,
+		},
+		{
+			name: "ping with unexpected error",
+			message: &Message{
+				Version:    ProtocolVersion,
+				Type:       MessageTypePing,
+				FromNodeID: node.ID,
+				Error:      "unexpected",
+			},
+			wantErr: true,
 		},
 		{
 			name: "invalid version",
@@ -68,7 +138,8 @@ func TestMessageValidate(t *testing.T) {
 			err := test.message.Validate()
 
 			if (err != nil) != test.wantErr {
-				t.Fatalf("Validate() error = %v, wantErr %v", err, test.wantErr)
+				t.Fatalf("Validate() error = %v, wantErr %v",
+					err, test.wantErr)
 			}
 		})
 	}

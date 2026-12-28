@@ -117,11 +117,16 @@ func SendBlock(node *Node, address string, block types.Block) error {
 		return fmt.Errorf("invalid peer message: %w", err)
 	}
 
-	if response.Type != MessageTypeBlockAccepted {
+	switch response.Type {
+	case MessageTypeBlockAccepted:
+		return nil
+
+	case MessageTypeBlockRejected:
+		return fmt.Errorf("peer rejected block: %s", response.Error)
+
+	default:
 		return fmt.Errorf("unexpected response type: %s", response.Type)
 	}
-
-	return nil
 }
 
 func BroadcastBlock(node *Node, block types.Block) error {

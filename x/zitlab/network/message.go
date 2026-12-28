@@ -3,6 +3,7 @@ package network
 import (
 	"encoding/hex"
 	"fmt"
+	"strings"
 
 	"github.com/zitlab-network/zitlab/x/zitlab/types"
 )
@@ -14,6 +15,7 @@ const (
 	MessageTypePong          = "pong"
 	MessageTypeBlock         = "block"
 	MessageTypeBlockAccepted = "block_accepted"
+	MessageTypeBlockRejected = "block_rejected"
 )
 
 type Message struct {
@@ -21,6 +23,7 @@ type Message struct {
 	Type       string       `json:"type"`
 	FromNodeID string       `json:"from_node_id"`
 	Block      *types.Block `json:"block,omitempty"`
+	Error      string       `json:"error,omitempty"`
 }
 
 func (message *Message) Validate() error {
@@ -37,10 +40,26 @@ func (message *Message) Validate() error {
 		if message.Block != nil {
 			return fmt.Errorf("unexpected block data")
 		}
+		if message.Error != "" {
+			return fmt.Errorf("unexpected error data")
+		}
+
 	case MessageTypeBlock:
 		if message.Block == nil {
 			return fmt.Errorf("block message has no block data")
 		}
+		if message.Error != "" {
+			return fmt.Errorf("unexpected error data")
+		}
+
+	case MessageTypeBlockRejected:
+		if message.Block != nil {
+			return fmt.Errorf("unexpected block data")
+		}
+		if strings.TrimSpace(message.Error) == "" {
+			return fmt.Errorf("block rejection has no error reason")
+		}
+
 	default:
 		return fmt.Errorf("invalid message type")
 	}

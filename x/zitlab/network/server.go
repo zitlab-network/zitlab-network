@@ -131,6 +131,12 @@ func (server *Server) handleConnection(conn net.Conn) {
 
 	case MessageTypeBlock:
 		if err := server.acceptBlock(*message.Block); err != nil {
+			server.sendResponse(conn, Message{
+				Version:    ProtocolVersion,
+				Type:       MessageTypeBlockRejected,
+				FromNodeID: server.Node.ID,
+				Error:      err.Error(),
+			})
 			return
 		}
 
