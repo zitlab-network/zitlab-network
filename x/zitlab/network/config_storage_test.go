@@ -3,6 +3,7 @@ package network
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -100,8 +101,8 @@ func TestNodeFromConfig(t *testing.T) {
 		t.Fatal("listen address was not preserved")
 	}
 
-	if len(restored.KnownPeers) != 1 ||
-		restored.KnownPeers[0] != original.KnownPeers[0] {
+	if len(restored.Peers()) != 1 ||
+		restored.Peers()[0] != original.Peers()[0] {
 		t.Fatal("known peers were not preserved")
 	}
 }
@@ -110,5 +111,52 @@ func TestNodeFromConfigRejectsInvalidConfig(t *testing.T) {
 	_, err := NodeFromConfig(&NodeConfig{})
 	if err == nil {
 		t.Fatal("expected invalid config to be rejected")
+	}
+}
+
+func TestSaveNodeConfigConcurrent(t *testing.T) {
+	node, err := NewNode("127.0.0.1:9000")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	config, err := NewNodeConfig(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	path := filepath.Join(t.TempDir(), "node.json")
+
+	const workers = 20
+
+	var wg sync.WaitGroup
+	errors := make(chan error, workers)
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+
+		go func() {
+			defer wg.Done()
+
+			if err := SaveNodeConfig(path, config); err != nil {
+				errors <- err
+			}
+		}()
+	}
+
+	wg.Wait()
+	close(errors)
+
+	for err := range errors {
+		t.Error(err)
+	}
+
+	loaded, err := LoadNodeConfig(path)
+	if err != nil {
+		t.Fatalf("Konfigurasi hasil penyimpanan tidak valid: %v", err)
+	}
+
+	if loaded.NodeID != config.NodeID {
+		t.Fatal("Node ID berubah setelah penyimpanan bersamaan")
 	}
 }

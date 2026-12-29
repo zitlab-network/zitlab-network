@@ -20,7 +20,7 @@ func NewNodeConfig(node *Node) (*NodeConfig, error) {
 	return &NodeConfig{
 		NodeID:        node.ID,
 		ListenAddress: node.ListenAddress,
-		KnownPeers:    append([]string{}, node.KnownPeers...),
+		KnownPeers:    node.Peers(),
 	}, nil
 }
 
@@ -32,7 +32,7 @@ func (config *NodeConfig) Validate() error {
 	node := &Node{
 		ID:            config.NodeID,
 		ListenAddress: config.ListenAddress,
-		KnownPeers:    []string{},
+		knownPeers:    []string{},
 	}
 
 	if err := node.Validate(); err != nil {
@@ -56,6 +56,6 @@ func NodeFromConfig(config *NodeConfig) (*Node, error) {
 	return &Node{
 		ID:            config.NodeID,
 		ListenAddress: config.ListenAddress,
-		KnownPeers:    append([]string{}, config.KnownPeers...),
+		knownPeers:    append([]string{}, config.KnownPeers...),
 	}, nil
 }

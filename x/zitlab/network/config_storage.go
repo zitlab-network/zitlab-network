@@ -21,18 +21,41 @@ func SaveNodeConfig(path string, config *NodeConfig) error {
 		return fmt.Errorf("cannot encode node config: %w", err)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+	dir := filepath.Dir(path)
+
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return fmt.Errorf("cannot create config directory: %w", err)
 	}
 
-	tempPath := path + ".tmp"
+	tempFile, err := os.CreateTemp(dir, ".node-config-*.tmp")
+	if err != nil {
+		return fmt.Errorf("cannot create temporary config file: %w", err)
+	}
 
-	if err := os.WriteFile(tempPath, data, 0600); err != nil {
+	tempPath := tempFile.Name()
+
+	defer os.Remove(tempPath)
+
+	if err := tempFile.Chmod(0600); err != nil {
+		tempFile.Close()
+		return fmt.Errorf("cannot set config permissions: %w", err)
+	}
+
+	if _, err := tempFile.Write(data); err != nil {
+		tempFile.Close()
 		return fmt.Errorf("cannot write node config: %w", err)
 	}
 
+	if err := tempFile.Sync(); err != nil {
+		tempFile.Close()
+		return fmt.Errorf("cannot sync node config: %w", err)
+	}
+
+	if err := tempFile.Close(); err != nil {
+		return fmt.Errorf("cannot close node config: %w", err)
+	}
+
 	if err := os.Rename(tempPath, path); err != nil {
-		_ = os.Remove(tempPath)
 		return fmt.Errorf("cannot save node config: %w", err)
 	}
 

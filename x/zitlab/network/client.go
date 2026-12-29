@@ -44,7 +44,10 @@ func Ping(node *Node, address string) (*Message, error) {
 	scanner.Buffer(make([]byte, 1024), MaxMessageSize)
 
 	if !scanner.Scan() {
-		return nil, fmt.Errorf("failed to receive pong: %w", scanner.Err())
+		if err := scanner.Err(); err != nil {
+			return nil, fmt.Errorf("failed to receive pong: %w", err)
+		}
+		return nil, fmt.Errorf("peer closed connection without response")
 	}
 
 	var response Message
@@ -105,7 +108,10 @@ func SendBlock(node *Node, address string, block types.Block) error {
 	scanner.Buffer(make([]byte, 1024), MaxMessageSize)
 
 	if !scanner.Scan() {
-		return fmt.Errorf("failed to receive block confirmation: %w", scanner.Err())
+		if err := scanner.Err(); err != nil {
+			return fmt.Errorf("failed to receive block confirmation: %w", err)
+		}
+		return fmt.Errorf("peer closed connection without confirmation")
 	}
 
 	var response Message
@@ -138,13 +144,15 @@ func BroadcastBlock(node *Node, block types.Block) error {
 		return err
 	}
 
-	if len(node.KnownPeers) == 0 {
+	peers := node.Peers()
+
+	if len(peers) == 0 {
 		return fmt.Errorf("no known peers available")
 	}
 
 	var failures []error
 
-	for _, peer := range node.KnownPeers {
+	for _, peer := range peers {
 		if err := SendBlock(node, peer, block); err != nil {
 			failures = append(
 				failures,

@@ -102,7 +102,7 @@ func main() {
 	fmt.Println("Status: AKTIF")
 	fmt.Printf("Node ID: %s\n", node.ID)
 	fmt.Printf("Alamat: %s\n", node.ListenAddress)
-	fmt.Printf("Jumlah peer: %d\n", len(node.KnownPeers))
+	fmt.Printf("Jumlah peer: %d\n", node.PeerCount())
 	fmt.Printf("Jumlah blok: %d\n", len(bc.Blocks))
 	fmt.Printf("Tinggi blok terbaru: %d\n", latest.Height)
 	fmt.Printf("Hash blok terbaru: %s\n", latest.Hash)

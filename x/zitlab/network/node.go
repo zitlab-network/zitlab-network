@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"sync"
 )
 
 type Node struct {
-	ID            string   `json:"node_id"`
-	ListenAddress string   `json:"listen_address"`
-	KnownPeers    []string `json:"known_peers"`
+	ID            string `json:"node_id"`
+	ListenAddress string `json:"listen_address"`
+	knownPeers    []string
+
+	peerMu sync.RWMutex
 }
 
 func NewNode(listenAddress string) (*Node, error) {
@@ -24,7 +27,7 @@ func NewNode(listenAddress string) (*Node, error) {
 	node := &Node{
 		ID:            hex.EncodeToString(randomID),
 		ListenAddress: listenAddress,
-		KnownPeers:    []string{},
+		knownPeers:    []string{},
 	}
 
 	if err := node.Validate(); err != nil {
@@ -55,4 +58,28 @@ func (node *Node) Validate() error {
 	}
 
 	return nil
+}
+
+// Peers returns a safe copy of the known peer list.
+func (node *Node) Peers() []string {
+	if node == nil {
+		return nil
+	}
+
+	node.peerMu.RLock()
+	defer node.peerMu.RUnlock()
+
+	return append([]string{}, node.knownPeers...)
+}
+
+// PeerCount returns the number of known peers safely.
+func (node *Node) PeerCount() int {
+	if node == nil {
+		return 0
+	}
+
+	node.peerMu.RLock()
+	defer node.peerMu.RUnlock()
+
+	return len(node.knownPeers)
 }

@@ -1,6 +1,10 @@
 package network
 
-import "testing"
+import (
+	"fmt"
+	"sync"
+	"testing"
+)
 
 func TestAddPeer(t *testing.T) {
 	node, err := NewNode("127.0.0.1:9000")
@@ -12,8 +16,8 @@ func TestAddPeer(t *testing.T) {
 		t.Fatalf("AddPeer gagal: %v", err)
 	}
 
-	if len(node.KnownPeers) != 1 {
-		t.Fatalf("Jumlah peer salah: %d", len(node.KnownPeers))
+	if node.PeerCount() != 1 {
+		t.Fatalf("Jumlah peer salah: %d", node.PeerCount())
 	}
 }
 
@@ -68,7 +72,70 @@ func TestRemovePeer(t *testing.T) {
 		t.Fatal("Peer seharusnya berhasil dihapus")
 	}
 
-	if len(node.KnownPeers) != 0 {
-		t.Fatalf("Peer masih tersisa: %d", len(node.KnownPeers))
+	if node.PeerCount() != 0 {
+		t.Fatalf("Peer masih tersisa: %d", node.PeerCount())
+	}
+}
+
+func TestPeerAccessConcurrent(t *testing.T) {
+	node, err := NewNode("127.0.0.1:9000")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 50
+
+	var wg sync.WaitGroup
+	errors := make(chan error, workers)
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+
+		go func(i int) {
+			defer wg.Done()
+
+			address := fmt.Sprintf("127.0.0.1:%d", 10000+i)
+
+			if err := node.AddPeer(address); err != nil {
+				errors <- err
+				return
+			}
+
+			node.Peers()
+			node.PeerCount()
+
+			if !node.RemovePeer(address) {
+				errors <- fmt.Errorf("gagal menghapus peer %s", address)
+			}
+		}(i)
+	}
+
+	wg.Wait()
+	close(errors)
+
+	for err := range errors {
+		t.Error(err)
+	}
+
+	if node.PeerCount() != 0 {
+		t.Fatalf("Seharusnya tidak ada peer tersisa, ditemukan: %d", node.PeerCount())
+	}
+}
+
+func TestPeersReturnsCopy(t *testing.T) {
+	node, err := NewNode("127.0.0.1:9000")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := node.AddPeer("127.0.0.1:9001"); err != nil {
+		t.Fatal(err)
+	}
+
+	peers := node.Peers()
+	peers[0] = "127.0.0.1:9999"
+
+	if node.Peers()[0] != "127.0.0.1:9001" {
+		t.Fatal("Mengubah salinan peer tidak boleh mengubah daftar asli")
 	}
 }
